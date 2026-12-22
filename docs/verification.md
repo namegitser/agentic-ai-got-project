@@ -10,7 +10,7 @@ Last run: **21 Dec 2026**,
 | 1 | The user submits a charge sheet in the agreed format | ✅ Passed |
 | 2 | 4 advocates and 3 judges run separately; no judge sees another judge's ruling | ✅ Passed |
 | 3 | Each output follows the required format | ✅ Passed |
-| 4 | The 3 verdicts are shown side by side, never combined | ✅ Code and layout passed · ⏳ real run pending (needs the key) |
+| 4 | The 3 verdicts are shown side by side, never combined | ✅ Passed (real run, 23 Dec 2026) |
 | 5 | A failed run is shown as a failure, never as a verdict | ✅ Unit tests passed · ⏳ real failed call pending (needs the key) |
 | 6 | The app is deployed, the repository is public with its audit trail | ✅ Passed: public repo, live on Vercel |
 | 7 | A visitor cannot start a run or see any run | ✅ Passed |
@@ -52,7 +52,7 @@ Last run: **21 Dec 2026**,
 
 - **How:** searched `src/` for `majority`, `average`, `combined`, `overall verdict` and `tally`, and read the run page code (`src/frontend/views/RunView.tsx`) and the run list (`GET /api/runs`).
 - **Result:** no code computes, stores or shows a combined verdict. The only matches are the fixed line "These verdicts are separate. They are not combined. The judgment is yours." The run page shows judges A, B and C in 3 columns. `GET /api/runs` lists each judge's verdict on its own.
-- **Pending:** look at a real completed run on the page once `OPENROUTER_API_KEY` is set.
+- **Real run (23 Dec 2026):** run `c46e46a9` on `nvidia/nemotron-3-ultra-550b-a55b:free` completed in 74 seconds. All 4 advocates returned 3 points and a closing under 120 words (37 to 83 words). The judges ruled separately: Judge A **NOT JUSTIFIED** (3 reasons), Judge B **JUSTIFIED** (3 reasons), Judge C **NOT JUSTIFIED** (4 reasons). The run page showed them in 3 columns with no combined result.
 
 ### 5 · Failures look like failures
 

@@ -104,3 +104,9 @@ Each entry records what was decided, why, and when. Newest last.
 
 **Decision:** The login and home pages show a throne made of a fan of swords, drawn as an original SVG in `src/frontend/components/Emblems.tsx`, lit by firelight with rising embers (CSS only, still under reduced motion). Headings are gilded, the start button looks like red wax, and the page has a firelit vignette. No new dependency and no image files.
 **Why:** Asked for by the user, for a stronger Game of Thrones feel. In line with D12, the throne is an original drawing, not a photo or copy of the show's prop, to stay clear of copyright.
+
+### D20 · 23 Dec 2026 · Free OpenRouter model: NVIDIA Nemotron 3 Ultra
+
+**Decision:** `OPENROUTER_MODEL` is `nvidia/nemotron-3-ultra-550b-a55b:free`, used for all 7 calls.
+**Why:** The project runs without paid credit. Of the free models tried with one small request each, `z-ai/glm-5.3:free` and `google/gemma-4-31b-it:free` were rate-limited upstream (429), and the NVIDIA model answered at once with valid JSON. A full run then completed with all 7 agents valid in 74 seconds.
+**Trade-off:** Free models allow about 50 requests a day without credit, so about 7 runs a day, and can be busy at times. A busy or slow model shows as a failed agent, never as an answer.
