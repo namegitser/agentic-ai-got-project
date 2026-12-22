@@ -6,7 +6,7 @@ First case, **TRB-JS-001**: *Was Jon Snow justified in killing Daenerys Targarye
 
 Course project for **Agentic Software Engineering**, Plaksha University.
 
-**Live app:** added after the Vercel deploy
+**Live app:** <https://agentic-ai-got-project.vercel.app>
 
 ## How it works
 

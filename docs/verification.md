@@ -12,7 +12,7 @@ Last run: **21 Dec 2026**,
 | 3 | Each output follows the required format | ✅ Passed |
 | 4 | The 3 verdicts are shown side by side, never combined | ✅ Code and layout passed · ⏳ real run pending (needs the key) |
 | 5 | A failed run is shown as a failure, never as a verdict | ✅ Unit tests passed · ⏳ real failed call pending (needs the key) |
-| 6 | The app is deployed, the repository is public with its audit trail | ✅ Public repo · ⏳ deploy pending |
+| 6 | The app is deployed, the repository is public with its audit trail | ✅ Passed: public repo, live on Vercel |
 | 7 | A visitor cannot start a run or see any run | ✅ Passed |
 | 8 | User A cannot see user B's runs | ✅ Code and database rules passed · ⏳ two-account test pending |
 | 9 | The rate limit works | ✅ Code reviewed · ⏳ live test pending (needs the key) |
@@ -67,10 +67,11 @@ Last run: **21 Dec 2026**,
 
 ### 6 · Deployed, public repository with audit trail
 
-- **Result so far:**
-  - The repository is public: 
+- **Result:** passed (22 Dec 2026).
+  - The repository is public: <https://github.com/namegitser/agentic-ai-got-project>.
   - The audit trail is the specification ([SPEC.md](../SPEC.md)), the context file ([CLAUDE.md](../CLAUDE.md)), the commit history, the decisions log ([decisions.md](decisions.md)) and this file.
-- **Pending:** Vercel deploy and the live address.
+  - The app is live on Vercel: <https://agentic-ai-got-project.vercel.app>. Checked with `curl`: `/login` answers `200`; `/` and `/runs` redirect a visitor to `/login`; `POST /api/runs`, `GET /api/runs`, `GET /api/runs/<uuid>` and `GET /api/status` all answer `401` without a session.
+  - The live browser bundle (the login page and its 9 JavaScript files) contains neither the service role key value nor the names `SUPABASE_SERVICE_ROLE_KEY` and `OPENROUTER_API_KEY`.
 
 ### 7 · Visitors are blocked
 
