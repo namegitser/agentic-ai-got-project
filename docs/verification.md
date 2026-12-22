@@ -1,0 +1,120 @@
+# Verification
+
+Results of the definition-of-done checks in [SPEC.md section 13](../SPEC.md#13-definition-of-done). Each row says how the check was run and what came out. Checks that need the OpenRouter key or the deployed app are marked **pending** until they can be run, and are filled in then.
+
+Last run: **21 Dec 2026**, 
+## Summary
+
+| # | Check | Result |
+|---|---|---|
+| 1 | The user submits a charge sheet in the agreed format | ✅ Passed |
+| 2 | 4 advocates and 3 judges run separately; no judge sees another judge's ruling | ✅ Passed |
+| 3 | Each output follows the required format | ✅ Passed |
+| 4 | The 3 verdicts are shown side by side, never combined | ✅ Code and layout passed · ⏳ real run pending (needs the key) |
+| 5 | A failed run is shown as a failure, never as a verdict | ✅ Unit tests passed · ⏳ real failed call pending (needs the key) |
+| 6 | The app is deployed, the repository is public with its audit trail | ✅ Public repo · ⏳ deploy pending |
+| 7 | A visitor cannot start a run or see any run | ✅ Passed |
+| 8 | User A cannot see user B's runs | ✅ Code and database rules passed · ⏳ two-account test pending |
+| 9 | The rate limit works | ✅ Code reviewed · ⏳ live test pending (needs the key) |
+| 10 | No secret is in the repository or the browser | ✅ Passed |
+
+## Details
+
+### 1 · Charge sheet in the agreed format
+
+- **How:** `npm test` (`tests/validate.test.ts`, `tests/tribunal.test.ts`).
+- **Result:** passed. A complete sheet is accepted; each broken field is reported by name; a missing sheet is rejected; `prompts/charge-sheet.md` parses into all 8 fields. The same Zod schema (`src/shared/validate.ts`) runs in the form and again on the server (`POST /api/runs` answers `400`).
+
+### 2 · Separate calls and judge isolation
+
+- **How:** `npm test` (`tests/tribunal.test.ts`).
+- **Result:** passed.
+  - "calls each of the 7 agents exactly once and completes"
+  - "starts judges only after all advocates finished"
+  - "gives each advocate only its profile, the charge sheet and the advocate format"
+  - "never shows a judge another judge's output": each judge prompt is checked for every other judge's profile and answer text
+- `buildJudgeMessages` in `src/backend/tribunal/promptText.ts` has no parameter that could carry another judge's output.
+
+### 3 · Output format
+
+- **How:** `npm test` (`tests/validate.test.ts`).
+- **Result:** passed. Valid advocate and judge answers are accepted. These all fail with a reason:
+  - not exactly 3 points
+  - a closing over 120 words (the message gives the word count)
+  - an empty field
+  - invalid JSON
+  - text around the JSON
+  - fewer than 2 reasons
+  - verdicts `justified`, `Not justified`, `JUSTIFIED, mostly`, `PARTLY JUSTIFIED` and an empty verdict
+- One surrounding code fence is removed before parsing.
+
+### 4 · Verdicts side by side, never combined
+
+- **How:** searched `src/` for `majority`, `average`, `combined`, `overall verdict` and `tally`, and read the run page code (`src/frontend/views/RunView.tsx`) and the run list (`GET /api/runs`).
+- **Result:** no code computes, stores or shows a combined verdict. The only matches are the fixed line "These verdicts are separate. They are not combined. The judgment is yours." The run page shows judges A, B and C in 3 columns. `GET /api/runs` lists each judge's verdict on its own.
+- **Pending:** look at a real completed run on the page once `OPENROUTER_API_KEY` is set.
+
+### 5 · Failures look like failures
+
+- **How:** `npm test` (`tests/tribunal.test.ts`).
+- **Result:** passed.
+  - An advocate with a bad answer is `failed`, all 3 judges are `skipped` with "Not run: an advocate failed (name).", and the run is `failed`.
+  - A badly formatted answer is `failed` with its reason.
+  - All 3 judges failing makes the run `failed`.
+  - A database error mid-run ends the run as `failed`.
+- On the run page, failed cards are red and show the reason, never a verdict word; skipped cards are grey "Not run".
+- **Pending:** one real failed call (for example, a wrong model id) once the key is set.
+
+### 6 · Deployed, public repository with audit trail
+
+- **Result so far:**
+  - The repository is public: 
+  - The audit trail is the specification ([SPEC.md](../SPEC.md)), the context file ([CLAUDE.md](../CLAUDE.md)), the commit history, the decisions log ([decisions.md](decisions.md)) and this file.
+- **Pending:** Vercel deploy and the live address.
+
+### 7 · Visitors are blocked
+
+- **How:** with the dev server running and no session, `curl` to each route.
+- **Result:** passed.
+
+| Request | Answer |
+|---|---|
+| `POST /api/runs` | `401` |
+| `GET /api/runs` | `401` |
+| `GET /api/runs/<uuid>` | `401` |
+| `GET /api/status` | `401` |
+| `GET /` | `307` redirect to `/login` |
+
+### 8 · One user cannot see another user's runs
+
+- **How:** read the code, and checked the database directly with the public key and the server key.
+- **Result:**
+  - Every run query filters by the session's `user_id`.
+  - `GET /api/runs/:id` answers `404` when the run is not the user's.
+  - Row Level Security is on for `runs` and `outputs`. With the public key, nothing can be read or written. The server key can read and write (a test row was added and removed).
+- **Pending:** the two-account test (user B asks for user A's run and gets `404`).
+
+### 9 · Rate limit
+
+- **How:** read `src/backend/auth/rateLimit.ts` and `POST /api/runs`.
+- **Result:**
+  - Over `RUNS_PER_HOUR` runs (default 5) in 60 minutes answers `429` "You've reached N runs this hour. Try again later."
+  - A second run while one is `running` answers `409` "A run is already in progress."
+  - A run stuck in `running` for over 10 minutes no longer blocks.
+- **Pending:** the live test. Without the key, `POST /api/runs` stops earlier with `503`, so this can only be run once the key is set.
+
+### 10 · No secrets in the repository or the browser
+
+- **How:** a script read the secret values from `.env` without printing them. It searched for them in every tracked file, the whole git history and the built browser files (`.next/static`). It also searched the browser files for the secret names.
+- **Result:** passed.
+  - The service role key value is in no tracked file, nowhere in the history, and not in the browser bundle.
+  - Neither secret name appears in the browser bundle.
+  - `.env` was never committed.
+- The OpenRouter key was not set yet. Run the same check again after it is added.
+
+## Other checks run
+
+- `npx tsc --noEmit`: no type errors
+- `npm run lint`: no errors (includes the rule that the front end cannot import the back end)
+- `npm run build`: passes; the API routes are dynamic and the pages are prerendered where possible
+- Browser: the login page loads with no console errors
