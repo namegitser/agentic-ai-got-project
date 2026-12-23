@@ -12,14 +12,16 @@ import type {
   JudgeOutput,
   OutputRow,
   RunStatus,
+  TribunalVersion,
 } from "@/shared/types";
-import { ADVOCATE_KEYS, AGENTS, JUDGE_KEYS } from "@/shared/types";
+import { ADVOCATE_KEYS, AGENTS, JUDGE_KEYS, VERSION_INFO } from "@/shared/types";
 
 type RunData = {
   run: {
     id: string;
     case_id: string;
     charge_sheet: ChargeSheet;
+    version: TribunalVersion;
     model: string;
     status: RunStatus;
     error: string | null;
@@ -89,6 +91,8 @@ export function RunView({ id }: { id: string }) {
 
   const byAgent = Object.fromEntries(data.outputs.map((o) => [o.agent, o])) as Record<AgentKey, OutputRow>;
   const { run } = data;
+  // In version 2 each card names the model that played it.
+  const multi = run.version === "multi";
 
   return (
     <article className="flex flex-col gap-10">
@@ -109,7 +113,7 @@ export function RunView({ id }: { id: string }) {
         </div>
         <div className="grid gap-5 lg:grid-cols-3">
           {JUDGE_KEYS.map((k) => (
-            <VerdictCard key={k} agent={k} output={byAgent[k]} />
+            <VerdictCard key={k} agent={k} output={byAgent[k]} showModel={multi} />
           ))}
         </div>
         <p className="mt-5 text-center italic text-parchment-dim">
@@ -129,20 +133,20 @@ export function RunView({ id }: { id: string }) {
           <div className="flex flex-col gap-5">
             <SideTitle side="Defence" />
             {ADVOCATE_KEYS.slice(0, 2).map((k) => (
-              <AdvocateCard key={k} agent={k} output={byAgent[k]} />
+              <AdvocateCard key={k} agent={k} output={byAgent[k]} showModel={multi} />
             ))}
           </div>
           <div className="flex flex-col gap-5">
             <SideTitle side="Prosecution" />
             {ADVOCATE_KEYS.slice(2).map((k) => (
-              <AdvocateCard key={k} agent={k} output={byAgent[k]} />
+              <AdvocateCard key={k} agent={k} output={byAgent[k]} showModel={multi} />
             ))}
           </div>
         </div>
       </section>
 
       <footer className="border-t border-rule pt-4 text-sm text-ash">
-        Run {run.id.slice(0, 8)} · model {run.model} · started {fmt(run.created_at)}
+        Run {run.id.slice(0, 8)} · {VERSION_INFO[run.version].label} · {multi ? "a different model for each participant" : <>model {run.model}</>} · started {fmt(run.created_at)}
         {run.finished_at && <> · finished {fmt(run.finished_at)}</>}
       </footer>
     </article>
@@ -188,7 +192,9 @@ function StatusLine({ run }: { run: RunData["run"] }) {
   const l = lines[run.status];
   return (
     <header className="flex flex-col gap-3">
-      <p className="smallcaps text-gold">Case {run.case_id}</p>
+      <p className="smallcaps text-gold">
+        Case {run.case_id} · {VERSION_INFO[run.version].label}: {VERSION_INFO[run.version].summary.toLowerCase()}
+      </p>
       <h1 className="max-w-4xl font-display text-2xl leading-snug tracking-wide md:text-3xl">
         {run.charge_sheet.question.split("\n")[0]}
       </h1>
@@ -248,7 +254,15 @@ function Waiting({ output }: { output: OutputRow | undefined }) {
   );
 }
 
-function VerdictCard({ agent, output }: { agent: JudgeKey; output: OutputRow | undefined }) {
+function VerdictCard({
+  agent,
+  output,
+  showModel,
+}: {
+  agent: JudgeKey;
+  output: OutputRow | undefined;
+  showModel: boolean;
+}) {
   const info = AGENTS[agent];
   const letter = agent.slice(-1).toUpperCase();
   const content = output?.status === "ok" ? (output.content as JudgeOutput) : null;
@@ -265,6 +279,7 @@ function VerdictCard({ agent, output }: { agent: JudgeKey; output: OutputRow | u
         <div className="flex-1">
           <h3 className="font-display tracking-wide">{info.name}</h3>
           <p className="text-sm italic text-ash">{info.epithet}</p>
+          <ModelTag output={output} show={showModel} />
         </div>
         <StateTag output={output} />
       </div>
@@ -301,7 +316,15 @@ function VerdictCard({ agent, output }: { agent: JudgeKey; output: OutputRow | u
   );
 }
 
-function AdvocateCard({ agent, output }: { agent: AdvocateKey; output: OutputRow | undefined }) {
+function AdvocateCard({
+  agent,
+  output,
+  showModel,
+}: {
+  agent: AdvocateKey;
+  output: OutputRow | undefined;
+  showModel: boolean;
+}) {
   const info = AGENTS[agent];
   const content = output?.status === "ok" ? (output.content as AdvocateOutput) : null;
   const defence = info.side === "Defence";
@@ -314,6 +337,7 @@ function AdvocateCard({ agent, output }: { agent: AdvocateKey; output: OutputRow
         <div>
           <h3 className="font-display text-lg tracking-wide">{info.name}</h3>
           <p className="text-sm italic text-ash">{info.epithet}</p>
+          <ModelTag output={output} show={showModel} />
         </div>
         <StateTag output={output} />
       </div>
@@ -355,4 +379,9 @@ function Block({ title, children }: { title: string; children: React.ReactNode }
       <div className="leading-relaxed">{children}</div>
     </div>
   );
+}
+
+function ModelTag({ output, show }: { output: OutputRow | undefined; show: boolean }) {
+  if (!show || !output?.model) return null;
+  return <p className="mt-0.5 break-all text-xs text-steel-bright/80">Played by {output.model}</p>;
 }

@@ -74,7 +74,16 @@ Seven agents, each defined by a profile file in [prompts/](prompts/). Profile te
 | `judge_b` | Judge B: harm and liberty (Mill) | Judge | [prompts/judges/judge-b-mill.md](prompts/judges/judge-b-mill.md) |
 | `judge_c` | Judge C: power and responsibility (Arendt) | Judge | [prompts/judges/judge-c-arendt.md](prompts/judges/judge-c-arendt.md) |
 
-All 7 calls use **the same model**, set by `OPENROUTER_MODEL`. The model used is stored on each run.
+### 5.1 Two versions
+
+The Tribunal comes in two versions. The user picks one for each run on the home page. **Only the choice of models differs**: the charge sheet, prompts, formats, validation, run protocol, failure handling, isolation, auth and interface are the same in both.
+
+| Version | Key | Who plays the 7 participants | Set by |
+|---|---|---|---|
+| Version 1 | `single` | **One model** plays all 4 advocates and all 3 judges | `OPENROUTER_MODEL` |
+| Version 2 | `multi` | **Seven different models**, one per participant | `OPENROUTER_MODEL_JON_SNOW`, `_TYRION`, `_DAENERYS`, `_GREY_WORM`, `_JUDGE_A`, `_JUDGE_B`, `_JUDGE_C` |
+
+Version 2 is ready only when all 7 of its variables are set and all 7 models are different; it never falls back to the version 1 model. A version that is not ready cannot start a run (`503` with the reason). Each run stores its version, and each output stores the model that played it.
 
 ## 6. Run protocol
 
@@ -189,19 +198,19 @@ Next.js API routes on Vercel (Node.js runtime)
    └──► OpenRouter         7 chat-completion calls
 ```
 
-- **Start a run:** `POST /api/runs` checks auth, rate limit, and input, inserts the run with 7 `pending` outputs, answers `201 { runId }` at once, and continues the run in the background with Next.js `after()`.
+- **Start a run:** `POST /api/runs` checks auth, input (charge sheet and version), whether that version is set up, and the rate limit, inserts the run with its version and 7 `pending` outputs (each with its model), answers `201 { runId }` at once, and continues the run in the background with Next.js `after()`.
 - **Progress:** the run page polls `GET /api/runs/:id` every 2 seconds until the run status is no longer `running`.
 - The browser never calls OpenRouter. The OpenRouter key and the Supabase service role key exist only on the server.
-- No mock mode: the app only ever shows real model answers. If `OPENROUTER_API_KEY` or `OPENROUTER_MODEL` is empty, `POST /api/runs` answers `503` with "The AI service is not set up yet." and creates no run. The home page shows the same message and the start button explains why it can't run.
+- No mock mode: the app only ever shows real model answers. If `OPENROUTER_API_KEY` is empty, or the chosen version has no models set up (section 5.1), `POST /api/runs` answers `503` with the reason (for example "The AI service is not set up yet.") and creates no run. The home page shows the same message and the start button explains why it can't run.
 
 ### 10.1 API
 
 | Method and path | Purpose | Success | Errors |
 |---|---|---|---|
-| `POST /api/runs` | Start a run. Body: the charge sheet. | `201 { runId }` | `400` invalid input · `401` no session · `409` run in progress · `429` rate limit · `503` AI service not set up |
-| `GET /api/runs` | List own runs, newest first (up to 50), with each judge's verdict listed separately | `200 { runs: [ { id, caseId, status, createdAt, finishedAt, verdicts } ] }` | `401` |
+| `POST /api/runs` | Start a run. Body: `{ chargeSheet, version }`, version `single` or `multi`. | `201 { runId }` | `400` invalid input · `401` no session · `409` run in progress · `429` rate limit · `503` AI service not set up |
+| `GET /api/runs` | List own runs, newest first (up to 50), with each judge's verdict listed separately | `200 { runs: [ { id, caseId, version, status, createdAt, finishedAt, verdicts } ] }` | `401` |
 | `GET /api/runs/:id` | One run with its 7 outputs | `200 { run, outputs }` | `401` · `404` not found or not yours |
-| `GET /api/status` | Whether runs can start (never returns the key) | `200 { aiReady }` | `401` |
+| `GET /api/status` | Whether runs can start, per version, and which models each uses (never returns the key) | `200 { aiReady, versions: { single, multi } }` | `401` |
 
 ### 10.2 Environment variables
 
@@ -211,7 +220,8 @@ Next.js API routes on Vercel (Node.js runtime)
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser + server | Public key, safe in the browser because RLS protects data |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Writes runs and outputs |
 | `OPENROUTER_API_KEY` | Server only | LLM calls |
-| `OPENROUTER_MODEL` | Server only | One model id for all 7 calls |
+| `OPENROUTER_MODEL` | Server only | Version 1: one model id for all 7 calls |
+| `OPENROUTER_MODEL_<AGENT>` (7 variables) | Server only | Version 2: one different model id per participant, e.g. `OPENROUTER_MODEL_JUDGE_A` |
 | `RUNS_PER_HOUR` | Server only | Rate limit, default 5 |
 
 ## 11. Data model
@@ -222,7 +232,8 @@ runs
   user_id       uuid  not null, references auth.users
   case_id       text  not null
   charge_sheet  jsonb not null
-  model         text  not null
+  version       text  not null default single  check in (single, multi)
+  model         text  not null  version 1: the model; version 2: the 7 models in agent order
   status        text  not null  check in (running, completed, partial, failed)
   error         text
   created_at    timestamptz not null default now()
@@ -233,6 +244,7 @@ outputs
   run_id        uuid  not null, references runs on delete cascade
   agent         text  not null  check in (jon_snow, tyrion, daenerys, grey_worm, judge_a, judge_b, judge_c)
   role          text  not null  check in (advocate, judge)
+  model         text            the model that played this participant
   status        text  not null  check in (pending, running, ok, failed, skipped)
   content       jsonb           the validated output, only when status = ok
   raw           text            the model's raw answer
@@ -250,7 +262,8 @@ Row Level Security is on for both tables. `select` is allowed when the run belon
 
 1. Visitor opens the site → redirected to `/login`.
 2. Logs in, or switches to "Create account" and signs up → lands on `/` (new run).
-3. Reviews the pre-filled charge sheet, edits it if they want, clicks **Start the tribunal**.
+3. Chooses **Version 1** (one model plays all seven) or **Version 2** (seven different models), reviews the pre-filled charge sheet, edits it if they want, clicks **Start the tribunal**.
+   - The chosen version is not set up → message above the button, the button is disabled.
    - Invalid field → message next to the field, nothing sent.
    - Over the rate limit or a run already running → message above the button, nothing started.
 4. Goes to `/runs/:id` and watches progress for the 7 agents.
@@ -265,7 +278,7 @@ Row Level Security is on for both tables. `select` is allowed when the run belon
 1. **First:** run status line (Running / Completed / Partly failed / Failed) and the case question.
 2. **Next:** the 3 verdict columns, side by side on wide screens, stacked on narrow screens, always in the order A, B, C. Each column shows the judge name and lens, the verdict word large, then main principle, reasons, strongest objection, doubt.
 3. **Then:** the 4 advocate arguments, defence on the left, prosecution on the right.
-4. **Last:** run details (model, time started, time finished).
+4. **Last:** run details (version, model, time started, time finished). In version 2 each card also names the model that played it.
 5. A fixed line under the verdicts: "These verdicts are separate. They are not combined. The judgment is yours."
 
 ### 12.3 Interaction model
@@ -300,5 +313,6 @@ The user can only: fill the charge sheet, start a run, open a past run, start a 
 | 8 | User A cannot see user B's runs | Two accounts; `GET /api/runs/:id` for the other user's run returns `404` |
 | 9 | The rate limit works | The run over `RUNS_PER_HOUR` returns `429` |
 | 10 | No secret is in the repository or the browser | Search the repo and the built client bundle for the key names' values |
+| 11 | Both versions work: version 1 uses one model for all 7 calls, version 2 uses 7 different models | Unit tests on the model plan and on which model each call goes to; one real run of each version |
 
 Results of each check are recorded in [docs/verification.md](docs/verification.md).

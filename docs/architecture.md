@@ -28,7 +28,7 @@ How The Tribunal is put together. The rules behind it are in [SPEC.md](../SPEC.m
 | Shared | Types and Zod validation used by both sides | `src/shared/` |
 | Database | Supabase Postgres: `runs` and `outputs` tables | `supabase/migrations/001_init.sql` |
 | Login | Supabase Auth, email and password | `src/proxy.ts`, `src/backend/auth/session.ts` |
-| LLM provider | OpenRouter, one model for all 7 calls | `src/backend/llm/openrouter.ts` |
+| LLM provider | OpenRouter. Version 1: one model for all 7 calls. Version 2: 7 different models (`src/backend/llm/models.ts`) | `src/backend/llm/openrouter.ts` |
 | Agent profiles | Text from the course asset pack | `prompts/` |
 | Host | Vercel (Next.js, Node.js runtime) | `next.config.ts` |
 
@@ -76,8 +76,8 @@ Each of the 7 calls is a single request with a 90-second timeout and no retries.
 ## Data model
 
 ```
-runs     id · user_id · case_id · charge_sheet (json) · model · status · error · created_at · finished_at
-outputs  id · run_id · agent · role · status · content (json, only when ok) · raw · error · started_at · finished_at
+runs     id · user_id · case_id · charge_sheet (json) · version · model · status · error · created_at · finished_at
+outputs  id · run_id · agent · role · model · status · content (json, only when ok) · raw · error · started_at · finished_at
          one row per agent per run (7 rows)
 ```
 
@@ -89,5 +89,6 @@ Run status: `running` → `completed` / `partial` / `failed`. Output status: `pe
 |---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Browser and server (safe in the browser; RLS protects the data) |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only: writes runs and outputs |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Server only: the 7 calls; if either is empty, runs answer `503` |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | Server only: the 7 calls of version 1; if either is empty, version 1 answers `503` |
+| `OPENROUTER_MODEL_<AGENT>` (7) | Server only: version 2, one different model per participant; if any is missing or two are the same, version 2 answers `503` |
 | `RUNS_PER_HOUR` | Server only: rate limit, default 5 |

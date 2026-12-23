@@ -27,6 +27,9 @@ export type RunDeps = {
   sheet: ChargeSheet;
   library: PromptLibrary;
   callModel: CallModel;
+  // The model that plays each agent: one for all 7 in version 1,
+  // seven different ones in version 2 (SPEC.md section 5.1).
+  models: Record<AgentKey, string>;
   store: RunStore;
 };
 
@@ -44,7 +47,7 @@ async function runAgent<T extends AdvocateOutput | JudgeOutput>(
   finished: Set<AgentKey>,
 ): Promise<Outcome<T>> {
   await deps.store.markRunning(agent);
-  const result = await deps.callModel(messages);
+  const result = await deps.callModel(messages, deps.models[agent]);
   if (!result.ok) {
     await deps.store.saveFailed(agent, result.error, result.raw);
     finished.add(agent);

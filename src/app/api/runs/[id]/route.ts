@@ -21,7 +21,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/runs/[id]">
   const admin = createAdminClient();
   const { data: run, error } = await admin
     .from("runs")
-    .select("id, case_id, charge_sheet, model, status, error, created_at, finished_at")
+    .select("id, case_id, charge_sheet, version, model, status, error, created_at, finished_at")
     .eq("id", id)
     .eq("user_id", user.id)
     .maybeSingle();
@@ -47,7 +47,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/runs/[id]">
 
   const { data: outputs, error: outputsError } = await admin
     .from("outputs")
-    .select("agent, role, status, content, error, started_at, finished_at")
+    .select("agent, role, model, status, content, error, started_at, finished_at")
     .eq("run_id", id);
   if (outputsError) return NextResponse.json({ error: "Could not load the run." }, { status: 500 });
 

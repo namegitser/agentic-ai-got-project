@@ -101,6 +101,16 @@ export type JudgeOutput = {
   doubt: string;
 };
 
+// The two versions of the Tribunal (SPEC.md section 5.1). Everything
+// except the choice of models is the same in both.
+export const VERSIONS = ["single", "multi"] as const;
+export type TribunalVersion = (typeof VERSIONS)[number];
+
+export const VERSION_INFO: Record<TribunalVersion, { label: string; summary: string }> = {
+  single: { label: "Version 1", summary: "One model plays all seven" },
+  multi: { label: "Version 2", summary: "Seven different models, one each" },
+};
+
 export type RunStatus = "running" | "completed" | "partial" | "failed";
 export type OutputStatus = "pending" | "running" | "ok" | "failed" | "skipped";
 
@@ -108,6 +118,7 @@ export type RunRow = {
   id: string;
   case_id: string;
   charge_sheet: ChargeSheet;
+  version: TribunalVersion;
   model: string;
   status: RunStatus;
   error: string | null;
@@ -118,6 +129,7 @@ export type RunRow = {
 export type OutputRow = {
   agent: AgentKey;
   role: Role;
+  model: string | null;
   status: OutputStatus;
   content: AdvocateOutput | JudgeOutput | null;
   error: string | null;

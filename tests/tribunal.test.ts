@@ -4,7 +4,7 @@ import type { ChatMessage } from "@/backend/tribunal/promptText";
 import { parseChargeSheetMarkdown } from "@/backend/tribunal/promptText";
 import { runTribunal, STOPPED_REASON, type RunStore } from "@/backend/tribunal/orchestrator";
 import type { AgentKey } from "@/shared/types";
-import { goodAdvocate, goodJudge, library, sheet } from "./fixtures";
+import { goodAdvocate, goodJudge, library, oneModel, sevenModels, sheet } from "./fixtures";
 import { readFileSync } from "node:fs";
 
 type Event = { type: string; agent?: AgentKey; detail?: string };
@@ -40,7 +40,7 @@ describe("run protocol", () => {
   it("calls each of the 7 agents exactly once and completes", async () => {
     const { store, events } = memoryStore();
     const model = fakeModel();
-    const status = await runTribunal({ sheet, library, callModel: model.call, store });
+    const status = await runTribunal({ sheet, library, models: oneModel, callModel: model.call, store });
     expect(status).toBe("completed");
     expect(model.calls.map(agentOf).sort()).toEqual(
       ["daenerys", "grey_worm", "jon_snow", "judge_a", "judge_b", "judge_c", "tyrion"],
@@ -59,7 +59,7 @@ describe("run protocol", () => {
       order.push(`end:${agent}`);
       return { ok: true, raw: JSON.stringify(agent.startsWith("judge_") ? goodJudge : goodAdvocate) };
     };
-    await runTribunal({ sheet, library, callModel: call, store });
+    await runTribunal({ sheet, library, models: oneModel, callModel: call, store });
     const lastAdvocateEnd = Math.max(...["jon_snow", "tyrion", "daenerys", "grey_worm"].map((a) => order.indexOf(`end:${a}`)));
     const firstJudgeStart = Math.min(...["judge_a", "judge_b", "judge_c"].map((j) => order.indexOf(`start:${j}`)));
     expect(firstJudgeStart).toBeGreaterThan(lastAdvocateEnd);
@@ -68,7 +68,7 @@ describe("run protocol", () => {
   it("gives each advocate only its profile, the charge sheet and the advocate format", async () => {
     const { store } = memoryStore();
     const model = fakeModel();
-    await runTribunal({ sheet, library, callModel: model.call, store });
+    await runTribunal({ sheet, library, models: oneModel, callModel: model.call, store });
     const jon = model.calls.find((m) => agentOf(m) === "jon_snow")!;
     expect(jon).toHaveLength(2);
     const all = jon.map((m) => m.content).join("\n");
@@ -82,7 +82,7 @@ describe("run protocol", () => {
   it("never shows a judge another judge's output", async () => {
     const { store } = memoryStore();
     const model = fakeModel();
-    await runTribunal({ sheet, library, callModel: model.call, store });
+    await runTribunal({ sheet, library, models: oneModel, callModel: model.call, store });
     const judgeCalls = model.calls.filter((m) => agentOf(m).startsWith("judge_"));
     expect(judgeCalls).toHaveLength(3);
     for (const messages of judgeCalls) {
@@ -105,7 +105,7 @@ describe("run protocol", () => {
   it("skips the judges and fails the run when an advocate fails", async () => {
     const { store, events } = memoryStore();
     const model = fakeModel({ tyrion: { ok: false, error: "no answer within 90 seconds" } });
-    const status = await runTribunal({ sheet, library, callModel: model.call, store });
+    const status = await runTribunal({ sheet, library, models: oneModel, callModel: model.call, store });
     expect(status).toBe("failed");
     expect(model.calls.map(agentOf).some((a) => a.startsWith("judge_"))).toBe(false);
     expect(events).toContainEqual({ type: "failed", agent: "tyrion", detail: "no answer within 90 seconds" });
@@ -116,7 +116,7 @@ describe("run protocol", () => {
   it("marks a badly formatted answer as failed, with the reason", async () => {
     const { store, events } = memoryStore();
     const model = fakeModel({ judge_b: { ok: true, raw: JSON.stringify({ ...goodJudge, verdict: "MOSTLY JUSTIFIED" }) } });
-    const status = await runTribunal({ sheet, library, callModel: model.call, store });
+    const status = await runTribunal({ sheet, library, models: oneModel, callModel: model.call, store });
     expect(status).toBe("partial");
     const failed = events.find((e) => e.type === "failed");
     expect(failed?.agent).toBe("judge_b");
@@ -128,13 +128,13 @@ describe("run protocol", () => {
     const { store } = memoryStore();
     const bad = { ok: false as const, error: "the AI service returned an error (500)" };
     const model = fakeModel({ judge_a: bad, judge_b: bad, judge_c: bad });
-    expect(await runTribunal({ sheet, library, callModel: model.call, store })).toBe("failed");
+    expect(await runTribunal({ sheet, library, models: oneModel, callModel: model.call, store })).toBe("failed");
   });
 
   it("ends the run as failed if the store throws", async () => {
     const { store, events } = memoryStore();
     store.saveOk = async () => { throw new Error("database down"); };
-    const status = await runTribunal({ sheet, library, callModel: fakeModel().call, store });
+    const status = await runTribunal({ sheet, library, models: oneModel, callModel: fakeModel().call, store });
     expect(status).toBe("failed");
     expect(events.at(-1)?.detail).toMatch(/^failed: Unexpected error: database down/);
   });
@@ -152,7 +152,7 @@ describe("run protocol", () => {
       await new Promise((r) => setTimeout(r, agent === "tyrion" ? 0 : 10));
       return { ok: true, raw: JSON.stringify(goodAdvocate) };
     };
-    const status = await runTribunal({ sheet, library, callModel: call, store });
+    const status = await runTribunal({ sheet, library, models: oneModel, callModel: call, store });
     expect(status).toBe("failed");
 
     // The run's end is the last thing written.
@@ -174,5 +174,33 @@ describe("charge sheet file", () => {
     expect(parsed.caseId).toBe("TRB-JS-001");
     expect(parsed.agreedFacts).toContain("Drogon");
     expect(Object.values(parsed).every((v) => v.length > 0)).toBe(true);
+  });
+});
+
+describe("two versions: who plays the seven", () => {
+  async function modelsUsed(models: typeof oneModel) {
+    const used: Partial<Record<AgentKey, string>> = {};
+    const call: CallModel = async (messages, model) => {
+      const agent = agentOf(messages);
+      used[agent] = model;
+      return { ok: true, raw: JSON.stringify(agent.startsWith("judge_") ? goodJudge : goodAdvocate) };
+    };
+    const { store } = memoryStore();
+    const status = await runTribunal({ sheet, library, callModel: call, models, store });
+    return { status, used };
+  }
+
+  it("version 1 sends all 7 calls to the same model", async () => {
+    const { status, used } = await modelsUsed(oneModel);
+    expect(status).toBe("completed");
+    expect(Object.keys(used)).toHaveLength(7);
+    expect(new Set(Object.values(used))).toEqual(new Set(["test/one"]));
+  });
+
+  it("version 2 sends each agent to its own model, and the rest is unchanged", async () => {
+    const { status, used } = await modelsUsed(sevenModels);
+    expect(status).toBe("completed");
+    expect(used).toEqual(sevenModels);
+    expect(new Set(Object.values(used)).size).toBe(7);
   });
 });

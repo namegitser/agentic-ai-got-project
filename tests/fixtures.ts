@@ -42,3 +42,24 @@ export const library = {
   advocateFormat: "FORMAT:advocate",
   judgeFormat: "FORMAT:judge",
 };
+
+// Model plans used only by tests: version 1 and version 2.
+export const oneModel = {
+  jon_snow: "test/one",
+  tyrion: "test/one",
+  daenerys: "test/one",
+  grey_worm: "test/one",
+  judge_a: "test/one",
+  judge_b: "test/one",
+  judge_c: "test/one",
+};
+
+export const sevenModels = {
+  jon_snow: "test/m1",
+  tyrion: "test/m2",
+  daenerys: "test/m3",
+  grey_worm: "test/m4",
+  judge_a: "test/m5",
+  judge_b: "test/m6",
+  judge_c: "test/m7",
+};

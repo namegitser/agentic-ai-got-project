@@ -4,7 +4,11 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import type { FieldErrors } from "@/shared/validate";
 import { validateChargeSheet } from "@/shared/validate";
-import type { ChargeSheet } from "@/shared/types";
+import type { AgentKey, ChargeSheet, TribunalVersion } from "@/shared/types";
+import { AGENT_KEYS, AGENTS, VERSION_INFO, VERSIONS } from "@/shared/types";
+
+type VersionStatus = { ready: true; models: Record<AgentKey, string> } | { ready: false; reason: string };
+type StatusReply = { aiReady?: boolean; versions?: Record<TribunalVersion, VersionStatus> };
 
 type FieldDef = { key: keyof ChargeSheet; label: string; rows?: number };
 
@@ -29,12 +33,17 @@ export function ChargeSheetForm({ initial }: { initial: ChargeSheet }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [aiReady, setAiReady] = useState<boolean | null>(null);
+  const [versions, setVersions] = useState<Record<TribunalVersion, VersionStatus> | null>(null);
+  const [version, setVersion] = useState<TribunalVersion>("single");
   const [showDetails, setShowDetails] = useState(false);
 
   useEffect(() => {
     fetch("/api/status")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { aiReady?: boolean } | null) => setAiReady(d?.aiReady ?? null))
+      .then((d: StatusReply | null) => {
+        setAiReady(d?.aiReady ?? null);
+        setVersions(d?.versions ?? null);
+      })
       .catch(() => setAiReady(null));
   }, []);
 
@@ -63,7 +72,7 @@ export function ChargeSheetForm({ initial }: { initial: ChargeSheet }) {
       const res = await fetch("/api/runs", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ chargeSheet: check.value }),
+        body: JSON.stringify({ chargeSheet: check.value, version }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         runId?: string;
@@ -88,6 +97,8 @@ export function ChargeSheetForm({ initial }: { initial: ChargeSheet }) {
     }
     setBusy(false);
   }
+
+  const chosen = versions?.[version] ?? null;
 
   const field = (f: FieldDef) => (
     <label key={f.key} className="flex flex-col gap-1.5">
@@ -126,8 +137,20 @@ export function ChargeSheetForm({ initial }: { initial: ChargeSheet }) {
         </p>
       )}
 
+      <VersionPicker value={version} onChange={setVersion} versions={versions} />
+      {chosen && !chosen.ready && aiReady !== false && (
+        <p role="status" className="border-l-2 border-gold bg-gold/10 px-4 py-3">
+          {chosen.reason}{" "}
+          <span className="text-parchment-dim">Choose the other version, or add the models on the server.</span>
+        </p>
+      )}
+
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button type="submit" disabled={busy || aiReady === false} className="btn-seal text-base">
+        <button
+          type="submit"
+          disabled={busy || aiReady === false || chosen?.ready === false}
+          className="btn-seal text-base"
+        >
           {busy ? "Starting…" : "Start the tribunal"}
         </button>
         <span className="italic text-ash">
@@ -176,5 +199,61 @@ export function ChargeSheetForm({ initial }: { initial: ChargeSheet }) {
         )}
       </div>
     </form>
+  );
+}
+
+// Version 1 or version 2 (SPEC.md section 5.1). Only the models differ.
+function VersionPicker({
+  value,
+  onChange,
+  versions,
+}: {
+  value: TribunalVersion;
+  onChange: (v: TribunalVersion) => void;
+  versions: Record<TribunalVersion, VersionStatus> | null;
+}) {
+  const status = versions?.[value];
+  return (
+    <fieldset className="flex flex-col gap-3">
+      <legend className="mb-2 smallcaps text-gold">Who plays the seven</legend>
+      <div className="grid gap-3 md:grid-cols-2">
+        {VERSIONS.map((v) => {
+          const s = versions?.[v];
+          const selected = v === value;
+          return (
+            <label
+              key={v}
+              className={`sheet flex cursor-pointer items-start gap-3 px-5 py-4 ${selected ? "border-gold" : "opacity-80 hover:opacity-100"}`}
+            >
+              <input
+                type="radio"
+                name="version"
+                value={v}
+                checked={selected}
+                onChange={() => onChange(v)}
+                className="mt-1.5 accent-gold"
+              />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-display tracking-wide">{VERSION_INFO[v].label}</span>
+                <span className="text-parchment-dim">{VERSION_INFO[v].summary}</span>
+                <span className="truncate text-sm italic text-ash">
+                  {!s ? "…" : !s.ready ? "Not set up yet" : v === "single" ? s.models.jon_snow : "Listed below when chosen"}
+                </span>
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {value === "multi" && status?.ready && (
+        <ul className="grid gap-x-6 gap-y-1 px-1 text-sm sm:grid-cols-2">
+          {AGENT_KEYS.map((k) => (
+            <li key={k} className="flex justify-between gap-3 border-b border-rule/60 py-1">
+              <span className="text-parchment-dim">{AGENTS[k].name}</span>
+              <span className="truncate text-ash">{status.models[k]}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </fieldset>
   );
 }

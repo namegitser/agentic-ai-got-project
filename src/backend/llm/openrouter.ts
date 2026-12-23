@@ -1,25 +1,27 @@
 import "server-only";
 
 import type { ChatMessage } from "@/backend/tribunal/promptText";
+import { planModels, type ModelPlan } from "@/backend/llm/models";
+import type { TribunalVersion } from "@/shared/types";
 
 const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const CALL_TIMEOUT_MS = 90_000;
 
 export type ModelResult = { ok: true; raw: string } | { ok: false; error: string; raw?: string };
-export type CallModel = (messages: ChatMessage[]) => Promise<ModelResult>;
+// One call to one model. The orchestrator says which model plays the agent.
+export type CallModel = (messages: ChatMessage[], model: string) => Promise<ModelResult>;
 
-export function aiConfig(): { ready: boolean; model: string } {
-  const key = process.env.OPENROUTER_API_KEY?.trim() ?? "";
-  const model = process.env.OPENROUTER_MODEL?.trim() ?? "";
-  return { ready: key.length > 0 && model.length > 0, model };
+// Which model plays each participant in this version, read from the
+// server environment. Never includes the key.
+export function modelPlan(version: TribunalVersion): ModelPlan {
+  return planModels(version, process.env);
 }
 
 // One chat-completion call. Never throws: every problem becomes a
 // failed result with a reason the user can read (SPEC.md section 8).
-export const callOpenRouter: CallModel = async (messages) => {
+export const callOpenRouter: CallModel = async (messages, model) => {
   const key = process.env.OPENROUTER_API_KEY?.trim();
-  const model = process.env.OPENROUTER_MODEL?.trim();
-  if (!key || !model) return { ok: false, error: "the AI service is not set up yet" };
+  if (!key || !model.trim()) return { ok: false, error: "the AI service is not set up yet" };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);

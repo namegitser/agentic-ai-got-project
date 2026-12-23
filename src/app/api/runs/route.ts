@@ -1,26 +1,22 @@
 import { after, NextResponse } from "next/server";
 import { getSessionUser, unauthorized } from "@/backend/auth/session";
-import { aiConfig, callOpenRouter } from "@/backend/llm/openrouter";
+import { callOpenRouter, modelPlan } from "@/backend/llm/openrouter";
 import { loadPromptLibrary } from "@/backend/tribunal/promptFiles";
 import { checkRunLimits } from "@/backend/auth/rateLimit";
 import { supabaseRunStore } from "@/backend/database/runStore";
 import { createAdminClient } from "@/backend/database/adminClient";
 import { runTribunal } from "@/backend/tribunal/orchestrator";
-import { validateChargeSheet } from "@/shared/validate";
+import { validateChargeSheet, versionSchema } from "@/shared/validate";
 import { AGENT_KEYS, AGENTS, ADVOCATE_KEYS } from "@/shared/types";
 
 // Two stages of up to 90 s each, plus database writes, run in after().
 export const maxDuration = 300;
 
 // POST /api/runs: start a run (SPEC.md section 10.1).
+// Body: { chargeSheet, version: "single" | "multi" }.
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return unauthorized();
-
-  const ai = aiConfig();
-  if (!ai.ready) {
-    return NextResponse.json({ error: "The AI service is not set up yet." }, { status: 503 });
-  }
 
   let body: unknown;
   try {
@@ -28,7 +24,19 @@ export async function POST(request: Request) {
   } catch {
     return NextResponse.json({ error: "The request was not valid JSON." }, { status: 400 });
   }
-  const sheet = validateChargeSheet((body as { chargeSheet?: unknown } | null)?.chargeSheet);
+  const input = (body ?? {}) as { chargeSheet?: unknown; version?: unknown };
+
+  const version = versionSchema.safeParse(input.version);
+  if (!version.success) {
+    return NextResponse.json({ error: "Choose version 1 or version 2." }, { status: 400 });
+  }
+
+  // Which model plays each participant. Missing configuration is a clear
+  // 503, never a made-up answer (CLAUDE.md rule 12).
+  const plan = modelPlan(version.data);
+  if (!plan.ready) return NextResponse.json({ error: plan.reason }, { status: 503 });
+
+  const sheet = validateChargeSheet(input.chargeSheet);
   if (!sheet.ok) {
     return NextResponse.json(
       { error: "Some fields of the charge sheet need fixing.", fieldErrors: sheet.errors },
@@ -48,13 +56,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Could not start the run. Try again." }, { status: 500 });
   }
 
+  const { models } = plan;
   const { data: run, error: runError } = await admin
     .from("runs")
     .insert({
       user_id: user.id,
       case_id: sheet.value.caseId,
       charge_sheet: sheet.value,
-      model: ai.model,
+      version: version.data,
+      // Version 1: the one model. Version 2: all seven, in agent order.
+      model: version.data === "single" ? models.jon_snow : AGENT_KEYS.map((k) => models[k]).join(", "),
       status: "running",
     })
     .select("id")
@@ -68,6 +79,7 @@ export async function POST(request: Request) {
       run_id: run.id,
       agent,
       role: (ADVOCATE_KEYS as readonly string[]).includes(agent) ? "advocate" : "judge",
+      model: models[agent],
       status: "pending",
     })),
   );
@@ -81,6 +93,7 @@ export async function POST(request: Request) {
       sheet: sheet.value,
       library,
       callModel: callOpenRouter,
+      models,
       store: supabaseRunStore(admin, run.id),
     }),
   );
@@ -96,7 +109,7 @@ export async function GET() {
   const admin = createAdminClient();
   const { data, error } = await admin
     .from("runs")
-    .select("id, case_id, status, created_at, finished_at, outputs(agent, status, content)")
+    .select("id, case_id, version, status, created_at, finished_at, outputs(agent, status, content)")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(50);
@@ -106,6 +119,7 @@ export async function GET() {
   const runs = data.map((r) => ({
     id: r.id,
     caseId: r.case_id,
+    version: r.version,
     status: r.status,
     createdAt: r.created_at,
     finishedAt: r.finished_at,

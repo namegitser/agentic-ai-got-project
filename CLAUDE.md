@@ -23,14 +23,14 @@ The Tribunal: a web app that takes a charge sheet (a moral decision to judge), r
 SPEC.md, CLAUDE.md, README.md
 docs/                  decisions.md (audit trail), architecture.md, verification.md
 prompts/               charge-sheet.md, advocates/*.md, judges/*.md, formats/*.md
-supabase/migrations/   SQL for tables and RLS
+supabase/migrations/   SQL for tables and RLS (001_init, 002_versions)
 src/README.md          how the folders map to front end / back end (deck slide 9)
 src/app/               Next.js routing only, kept thin: pages / , /login , /runs , /runs/[id]
 src/app/api/           POST+GET /api/runs, GET /api/runs/[id], GET /api/status
 src/frontend/          BROWSER: components/ (Header, Emblems), forms/ (LoginForm,
                        ChargeSheetForm), views/ (RunView, RunList), supabaseBrowser.ts
 src/backend/           SERVER ONLY: tribunal/ (orchestrator, promptText, promptFiles),
-                       llm/openrouter.ts, database/ (adminClient, serverClient, runStore),
+                       llm/ (openrouter, models), database/ (adminClient, serverClient, runStore),
                        auth/ (session, rateLimit)
 src/shared/            used by both: types.ts, validate.ts (Zod), env.ts (public values)
 src/proxy.ts           refreshes the Supabase session, redirects logged-out visitors to /login (Next.js 16 renamed middleware to proxy)
@@ -49,7 +49,7 @@ tests/                 Vitest tests
 8. **Never trust the client for identity.** Take `user_id` from the verified session only.
 9. **Another user's run is `404`.** Filter every run query by `user_id`. Keep RLS enabled; never add policies that let users write.
 10. **Prompts come from files.** Agent profiles live in `prompts/` and come from the course asset pack. Do not invent profile content or case facts in code.
-11. **Same model for all 7 calls**, from `OPENROUTER_MODEL`.
+11. **Two versions, and only the models differ** (SPEC.md 5.1). Version 1 (`single`): one model for all 7 calls, from `OPENROUTER_MODEL`. Version 2 (`multi`): 7 different models, one per agent, from `OPENROUTER_MODEL_<AGENT>`; never fall back to the version 1 model. The model plan comes from `src/backend/llm/models.ts` only. Prompts, formats, validation and the run protocol stay shared; never fork them per version.
 12. **No mock or fake answers in the app.** Missing AI configuration is a clear `503`, never a made-up result.
 
 ## Conventions

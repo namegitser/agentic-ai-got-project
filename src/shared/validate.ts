@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { AdvocateOutput, ChargeSheet, JudgeOutput } from "@/shared/types";
+import { VERSIONS } from "@/shared/types";
 
 // ---------- Charge sheet (SPEC.md section 4) ----------
 
@@ -36,6 +37,10 @@ export function validateChargeSheet(
   }
   return { ok: false, errors };
 }
+
+// ---------- Version (SPEC.md section 5.1) ----------
+
+export const versionSchema = z.enum(VERSIONS, { error: "Choose version 1 or version 2." });
 
 // ---------- Agent outputs (SPEC.md section 7) ----------
 

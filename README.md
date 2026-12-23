@@ -11,7 +11,11 @@ Course project for **Agentic Software Engineering**, Plaksha University.
 ## How it works
 
 1. You log in and open the charge sheet. It is pre-filled with the case; you can change it if you want.
-2. You press **Start the tribunal**.
+2. You choose a version and press **Start the tribunal**.
+   - **Version 1:** one model plays all seven participants.
+   - **Version 2:** seven different models, one per participant.
+
+   Everything else is the same in both versions: the prompts, the formats, the checks and the page.
 3. Four advocates answer at the same time, each with one call:
 
    | Defence | Prosecution |
@@ -23,7 +27,7 @@ Course project for **Agentic Software Engineering**, Plaksha University.
    - Judge A: duty and right (Kant)
    - Judge B: harm and liberty (Mill)
    - Judge C: power and responsibility (Arendt)
-5. The run page shows the three verdicts (**JUSTIFIED** or **NOT JUSTIFIED**) side by side, then the four arguments. If an agent fails, it says **Failed** and why. A failure is never shown as an answer.
+5. The run page shows the version, the three verdicts (**JUSTIFIED** or **NOT JUSTIFIED**) side by side, then the four arguments. If an agent fails, it says **Failed** and why. A failure is never shown as an answer.
 
 ## Stack
 
@@ -57,7 +61,7 @@ You need Node.js 20 or newer and a Supabase project.
    Copy-Item .env.example .env
    ```
 
-3. In the Supabase SQL editor, run `supabase/migrations/001_init.sql`. In Supabase → Authentication, turn off "Confirm email".
+3. In the Supabase SQL editor, run `supabase/migrations/001_init.sql`, then `002_versions.sql`. In Supabase → Authentication, turn off "Confirm email".
 
 4. Start the app:
 
