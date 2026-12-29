@@ -118,3 +118,10 @@ Each entry records what was decided, why, and when. Newest last.
 **Replaces:** CLAUDE.md rule 11 "Same model for all 7 calls" and SPEC.md section 5's single-model sentence.
 **Version 2 models (free):** Jon Snow `particle-ai/particle-1:free`, Tyrion `nvidia/nemotron-3.5-lightning:free`, Daenerys `liquid/lfm-3-1.7b:free`, Grey Worm `recursive/flint-v1.1:free`, Judge A `nvidia/nemotron-3-ultra-550b-a55b:free`, Judge B `nvidia/nemotron-3.5-super-vl:free`, Judge C `z-ai/glm-5.3:free`. Chosen from the 14 free models OpenRouter listed on 24 Dec 2026, after one small JSON test request each; the models that answered best were given to the judges.
 **Trade-off:** Free models vary a lot in size and reliability, and some are often rate-limited upstream (GLM returned 429 in the test). In version 2 a weak or busy model shows as that participant's failure, never as an answer, so version 2 fails more often than version 1. Any model id can be changed in the environment without code changes.
+
+### D22 · 29 Dec 2026 · Replace the free NVIDIA Nemotron 3 Ultra model
+
+**Decision:** Version 1 now uses `nvidia/nemotron-3.5-super-vl:free` for all 7 calls. In version 2, Judge A now uses `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free`. The other six version 2 models are unchanged.
+**Why:** On 29 Dec 2026 a version 1 run failed: the provider had removed the free endpoint of `nvidia/nemotron-3-ultra-550b-a55b:free` (OpenRouter answered `404` "Function … Not found", although the model is still listed). One small JSON test request to each listed free model showed that super-vl and nano-omni answer with valid JSON. Judge B already uses super-vl, and version 2 needs 7 different models, so Judge A takes nano-omni.
+**Replaces:** D20 (the version 1 model) and Judge A's model in D21.
+**Note:** The failed run was shown as a failure on every card, with the reason, and recorded as the real failed run for definition-of-done item 5.

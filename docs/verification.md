@@ -2,7 +2,8 @@
 
 Results of the definition-of-done checks in [SPEC.md section 13](../SPEC.md#13-definition-of-done). Each row says how the check was run and what came out. Checks that need the OpenRouter key or the deployed app are marked **pending** until they can be run, and are filled in then.
 
-Last run: **21 Dec 2026**, 
+Last run: **29 Dec 2026**
+
 ## Summary
 
 | # | Check | Result |
@@ -11,12 +12,13 @@ Last run: **21 Dec 2026**,
 | 2 | 4 advocates and 3 judges run separately; no judge sees another judge's ruling | ✅ Passed |
 | 3 | Each output follows the required format | ✅ Passed |
 | 4 | The 3 verdicts are shown side by side, never combined | ✅ Passed (real run, 23 Dec 2026) |
-| 5 | A failed run is shown as a failure, never as a verdict | ✅ Unit tests passed · ⏳ real failed call pending (needs the key) |
+| 5 | A failed run is shown as a failure, never as a verdict | ✅ Passed (unit tests, and a real failed run on 29 Dec 2026) |
 | 6 | The app is deployed, the repository is public with its audit trail | ✅ Passed: public repo, live on Vercel |
 | 7 | A visitor cannot start a run or see any run | ✅ Passed |
 | 8 | User A cannot see user B's runs | ✅ Code and database rules passed · ⏳ two-account test pending |
 | 9 | The rate limit works | ✅ Code reviewed · ⏳ live test pending (needs the key) |
 | 10 | No secret is in the repository or the browser | ✅ Passed |
+| 11 | Both versions work: one model for all 7, or 7 different models | ✅ Unit tests passed · ⏳ one real run of each version pending |
 
 ## Details
 
@@ -63,7 +65,7 @@ Last run: **21 Dec 2026**,
   - All 3 judges failing makes the run `failed`.
   - A database error mid-run ends the run as `failed`.
 - On the run page, failed cards are red and show the reason, never a verdict word; skipped cards are grey "Not run".
-- **Pending:** one real failed call (for example, a wrong model id) once the key is set.
+- **Real failed run (29 Dec 2026):** run `7c3087e7` (version 1) was started on the live app. The free endpoint of `nvidia/nemotron-3-ultra-550b-a55b:free` had been removed by its provider, so OpenRouter answered `404` to every call. Result in the database and on the run page: all 4 advocates `failed` with "the AI service returned an error (404)", the provider's raw error stored for debugging, all 3 judges `skipped` with "Not run: an advocate failed (Jon Snow, Tyrion Lannister, Daenerys Targaryen, Grey Worm).", and the run `failed` with "Advocate failed: … No verdicts were produced." No verdict or placeholder was shown. The model was then replaced (decision D22).
 
 ### 6 · Deployed, public repository with audit trail
 
@@ -112,6 +114,16 @@ Last run: **21 Dec 2026**,
   - Neither secret name appears in the browser bundle.
   - `.env` was never committed.
 - The OpenRouter key was not set yet. Run the same check again after it is added.
+
+### 11 · Two versions
+
+- **How:** `npm test` (`tests/models.test.ts`, `tests/tribunal.test.ts`), and the database after migration `002_versions.sql`.
+- **Result:** passed.
+  - Version 1 sends all 7 calls to `OPENROUTER_MODEL`; version 2 sends each agent to its own model, with the same prompts, protocol and statuses.
+  - Version 2 is not ready if any of its 7 models is missing or two are the same, and never falls back to the version 1 model.
+  - Without the API key neither version is ready.
+  - After the migration, the older run `c46e46a9` reads as version 1 with its model on all 7 outputs.
+- **Pending:** one real run of each version on the free models.
 
 ## Other checks run
 
