@@ -7,6 +7,14 @@ import type { TribunalVersion } from "@/shared/types";
 const ENDPOINT = "https://openrouter.ai/api/v1/chat/completions";
 export const CALL_TIMEOUT_MS = 90_000;
 
+// The same settings go with every call in both versions (SPEC.md 5.1).
+// Many models think before they answer, and that thinking counts toward
+// max_tokens, so the limit leaves room for it, and thinking is kept short.
+export const MAX_TOKENS = 8000;
+const REASONING = { effort: "low" } as const;
+const RAW_ERROR_LIMIT = 8000;
+export const OUT_OF_ROOM = "the model ran out of room before finishing its answer (token limit reached)";
+
 export type ModelResult = { ok: true; raw: string } | { ok: false; error: string; raw?: string };
 // One call to one model. The orchestrator says which model plays the agent.
 export type CallModel = (messages: ChatMessage[], model: string) => Promise<ModelResult>;
@@ -34,26 +42,32 @@ export const callOpenRouter: CallModel = async (messages, model) => {
         "Content-Type": "application/json",
         "X-Title": "The Tribunal",
       },
-      body: JSON.stringify({ model, messages, max_tokens: 2500 }),
+      body: JSON.stringify({ model, messages, max_tokens: MAX_TOKENS, reasoning: REASONING }),
     });
-    const bodyText = await res.text();
+    // OpenRouter pads slow replies with blank lines before the JSON.
+    const bodyText = (await res.text()).trim();
+    const raw = bodyText.slice(0, RAW_ERROR_LIMIT);
     if (!res.ok) {
-      return { ok: false, error: `the AI service returned an error (${res.status})`, raw: bodyText.slice(0, 2000) };
+      return { ok: false, error: `the AI service returned an error (${res.status})`, raw };
     }
     let body: unknown;
     try {
       body = JSON.parse(bodyText);
     } catch {
-      return { ok: false, error: "the AI service sent an unreadable reply", raw: bodyText.slice(0, 2000) };
+      return { ok: false, error: "the AI service sent an unreadable reply", raw };
     }
-    const choice = (body as { choices?: { message?: { content?: unknown } }[] }).choices?.[0];
+    const choice = (body as { choices?: { finish_reason?: unknown; message?: { content?: unknown } }[] }).choices?.[0];
     const content = choice?.message?.content;
+    // Stopped at the token limit: the answer is missing or cut off.
+    if (choice?.finish_reason === "length") {
+      return { ok: false, error: OUT_OF_ROOM, raw };
+    }
     if (typeof content !== "string" || content.trim() === "") {
       const apiError = (body as { error?: { message?: string } }).error?.message;
       return {
         ok: false,
         error: apiError ? `the AI service returned an error (${apiError})` : "the AI service returned an empty answer",
-        raw: bodyText.slice(0, 2000),
+        raw,
       };
     }
     return { ok: true, raw: content };

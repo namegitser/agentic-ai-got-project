@@ -93,6 +93,7 @@ Version 2 is ready only when all 7 of its variables are set and all 7 models are
 4. **Isolation.** A judge call never contains another judge's output, in whole or in part. Judges run in parallel, so no judge output exists yet when another judge's prompt is built.
 5. **One shot.** Each agent is called once per run. There are no automatic retries. To try again, the user starts a new run.
 6. **Timeout.** Each call is aborted after 90 seconds and counts as failed.
+7. **Token limit.** Every call, in both versions, allows up to 8000 tokens and asks the model to keep its thinking short (`reasoning.effort: low`). A call that stops at the limit fails, even if part of an answer came back.
 7. **Run status** after the run ends:
 
 | Status | Meaning |
@@ -154,6 +155,7 @@ A failure must look like a failure. These cases are failures:
 |---|---|
 | Network error or OpenRouter error status | "Failed: the AI service returned an error (code)." |
 | Timeout after 90 s | "Failed: no answer within 90 seconds." |
+| Stopped at the token limit (often because the model spent it thinking) | "Failed: the model ran out of room before finishing its answer (token limit reached)." |
 | Answer is not valid JSON | "Failed: the answer was not in the required format." |
 | Answer breaks a format rule | "Failed: " + the first broken rule, such as "closing is 143 words (max 120)". |
 | Advocate failed, so judges skipped | Each judge shows "Not run: an advocate failed (name)." |

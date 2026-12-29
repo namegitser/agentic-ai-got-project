@@ -123,7 +123,10 @@ Last run: **29 Dec 2026**
   - Version 2 is not ready if any of its 7 models is missing or two are the same, and never falls back to the version 1 model.
   - Without the API key neither version is ready.
   - After the migration, the older run `c46e46a9` reads as version 1 with its model on all 7 outputs.
-- **Pending:** one real run of each version on the free models.
+- **Real runs so far (29 Dec 2026, live app):**
+  - `b92fb40c`, version 1 on `nvidia/nemotron-3.5-super-vl:free`: failed. Two advocates gave empty answers and one answered outside the JSON format; the judges were not run. Each card showed its reason.
+  - `2156a200`, version 2 on seven paid models: the run stored the right model on each of the 7 outputs. Jon Snow (Claude) and Daenerys (Grok) answered validly; Tyrion (Gemini) and Grey Worm (Mistral Large) failed with an empty answer, because both spent the whole 2500-token limit thinking (`finish_reason: length`). The judges were not run. Fixed in decision D23 (8000 tokens, short thinking, a clear "ran out of room" reason, Grey Worm moved to DeepSeek) and covered by `tests/openrouter.test.ts`.
+- **Pending:** one completed run of each version after D23.
 
 ## Other checks run
 
