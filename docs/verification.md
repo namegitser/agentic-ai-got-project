@@ -18,7 +18,7 @@ Last run: **29 Dec 2026**
 | 8 | User A cannot see user B's runs | ✅ Code and database rules passed · ⏳ two-account test pending |
 | 9 | The rate limit works | ✅ Code reviewed · ⏳ live test pending (needs the key) |
 | 10 | No secret is in the repository or the browser | ✅ Passed |
-| 11 | Both versions work: one model for all 7, or 7 different models | ✅ Unit tests passed · ⏳ one real run of each version pending |
+| 11 | Both versions work: one model for all 7, or 7 different models | ✅ Unit tests passed · ✅ version 1 completed live · ⏳ version 2 completed run pending |
 
 ## Details
 
@@ -126,7 +126,9 @@ Last run: **29 Dec 2026**
 - **Real runs so far (29 Dec 2026, live app):**
   - `b92fb40c`, version 1 on `nvidia/nemotron-3.5-super-vl:free`: failed. Two advocates gave empty answers and one answered outside the JSON format; the judges were not run. Each card showed its reason.
   - `2156a200`, version 2 on seven paid models: the run stored the right model on each of the 7 outputs. Jon Snow (Claude) and Daenerys (Grok) answered validly; Tyrion (Gemini) and Grey Worm (Mistral Large) failed with an empty answer, because both spent the whole 2500-token limit thinking (`finish_reason: length`). The judges were not run. Fixed in decision D23 (8000 tokens, short thinking, a clear "ran out of room" reason, Grey Worm moved to DeepSeek) and covered by `tests/openrouter.test.ts`.
-- **Pending:** one completed run of each version after D23.
+  - `c864903b`, version 1 on `anthropic/claude-sonnet-5.6`: **completed** in 41 seconds, all 7 valid. The 4 advocates gave 3 points each and closings of 90 to 100 words. The judges ruled separately: Judge A **NOT JUSTIFIED** (8 reasons), Judge B **JUSTIFIED** (6 reasons), Judge C **JUSTIFIED** (8 reasons).
+  - `ff9f07c5`, version 2 after D23: Jon Snow (Claude), Tyrion (Gemini) and Grey Worm (DeepSeek) answered validly, so the token fix worked. Daenerys (Grok) failed with "not valid JSON": its answer left the `points` list unclosed. The judges were not run. Fixed in decision D24 (JSON mode for every call); with it, Grok answered the real Daenerys prompt with valid JSON 3 times out of 3.
+- **Pending:** one completed version 2 run after D24.
 
 ## Other checks run
 

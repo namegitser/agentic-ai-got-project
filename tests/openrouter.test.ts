@@ -26,10 +26,15 @@ function stubFetch(res: Response) {
 }
 
 describe("OpenRouter client", () => {
-  it("sends the given model, the token limit and short thinking", async () => {
+  it("sends the given model, the token limit, short thinking and JSON mode", async () => {
     stubFetch(reply({ finish_reason: "stop", message: { content: "{}" } }));
     await callOpenRouter(messages, "test/m1");
-    expect(sent).toMatchObject({ model: "test/m1", max_tokens: MAX_TOKENS, reasoning: { effort: "low" } });
+    expect(sent).toMatchObject({
+      model: "test/m1",
+      max_tokens: MAX_TOKENS,
+      reasoning: { effort: "low" },
+      response_format: { type: "json_object" },
+    });
   });
 
   it("reads a reply padded with blank lines", async () => {

@@ -12,6 +12,9 @@ export const CALL_TIMEOUT_MS = 90_000;
 // max_tokens, so the limit leaves room for it, and thinking is kept short.
 export const MAX_TOKENS = 8000;
 const REASONING = { effort: "low" } as const;
+// JSON mode: models that support it can only answer with valid JSON.
+// The answer is still validated in full (SPEC.md section 7).
+const RESPONSE_FORMAT = { type: "json_object" } as const;
 const RAW_ERROR_LIMIT = 8000;
 export const OUT_OF_ROOM = "the model ran out of room before finishing its answer (token limit reached)";
 
@@ -42,7 +45,7 @@ export const callOpenRouter: CallModel = async (messages, model) => {
         "Content-Type": "application/json",
         "X-Title": "The Tribunal",
       },
-      body: JSON.stringify({ model, messages, max_tokens: MAX_TOKENS, reasoning: REASONING }),
+      body: JSON.stringify({ model, messages, max_tokens: MAX_TOKENS, reasoning: REASONING, response_format: RESPONSE_FORMAT }),
     });
     // OpenRouter pads slow replies with blank lines before the JSON.
     const bodyText = (await res.text()).trim();
